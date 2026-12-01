@@ -1,0 +1,1380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wedding Seating</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#faf7f4;--panel:#ffffff;--ink:#231d19;--muted:#8b827b;--line:#e9e2db;--soft:#f4efea;
+  --accent:#be185d;--accent-ink:#fff;--warn:#d97706;--bad:#dc2626;--ok:#15803d;--table:#f1e9e1;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16120f;--panel:#211b17;--ink:#f1ebe5;--muted:#a1968d;--line:#3a312a;--soft:#2b2420;
+    --accent:#f472b6;--accent-ink:#2a0a19;--warn:#f59e0b;--bad:#f87171;--ok:#4ade80;--table:#2f2721;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16120f;--panel:#211b17;--ink:#f1ebe5;--muted:#a1968d;--line:#3a312a;--soft:#2b2420;
+  --accent:#f472b6;--accent-ink:#2a0a19;--warn:#f59e0b;--bad:#f87171;--ok:#4ade80;--table:#2f2721;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 11px}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button.ghost{border-color:transparent;background:transparent}
+button.danger{color:var(--bad)}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:5px 8px}
+input[type=number]{width:64px}
+input[type=checkbox]{accent-color:var(--accent)}
+
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:17px;margin:0 10px 0 0;font-weight:700;letter-spacing:-.01em}
+header h1 span{color:var(--accent)}
+.sep{width:1px;height:24px;background:var(--line);margin:0 4px}
+.grow{flex:1}
+.settings{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.settings label{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.stats{display:flex;flex-wrap:wrap;gap:14px;margin-left:auto;color:var(--muted)}
+.stats b{color:var(--ink)}
+.stats .bad b{color:var(--bad)}
+.stats .warn b{color:var(--warn)}
+
+main{flex:1;display:grid;grid-template-columns:320px 1fr;min-height:0}
+aside{border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.sidehead{display:flex;gap:6px;padding:10px 12px 6px}
+.sidehead input{flex:1;min-width:0}
+.tagbar{display:flex;flex-wrap:wrap;gap:5px;padding:4px 12px 8px;border-bottom:1px solid var(--line)}
+.tag{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:2px 9px 2px 6px;font-size:12px;cursor:pointer;background:var(--panel);user-select:none}
+.tag i{width:9px;height:9px;border-radius:50%;background:var(--c);display:inline-block}
+.tag small{color:var(--muted)}
+.tag.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c) inset}
+.bulk{display:none;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--soft)}
+.bulk.show{display:flex}
+.bulk input{width:120px}
+#glist{flex:1;overflow:auto;padding:4px 6px 12px}
+#glist.dropping{background:var(--soft);outline:2px dashed var(--accent);outline-offset:-4px}
+.grow-row{display:flex;align-items:center;gap:7px;padding:5px 6px;border-radius:7px;cursor:grab}
+.grow-row:hover{background:var(--soft)}
+.grow-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grow-row .tg{color:var(--muted);font-size:11.5px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{font-size:11px;border-radius:5px;padding:1px 6px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.badge.seated{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.sidefoot{display:flex;gap:6px;padding:8px 12px;border-top:1px solid var(--line)}
+.empty{color:var(--muted);padding:24px 14px;text-align:center}
+
+#floorwrap{overflow:auto;min-height:0;padding:16px}
+#floor{display:grid;gap:14px;align-items:start}
+.tbl{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:8px 10px 10px;min-height:150px;transition:border-color .1s}
+.tbl.over{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok)}
+.tbl.nofit{border-color:var(--bad);box-shadow:0 0 0 2px var(--bad)}
+.tbl.tswap{outline:2px dashed var(--accent);outline-offset:2px}
+.thead{display:flex;align-items:center;gap:6px;cursor:grab}
+.thead .tn{font-weight:650;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thead .ld{font-size:12px;color:var(--muted);cursor:pointer;padding:1px 6px;border-radius:5px}
+.thead .ld:hover{background:var(--soft)}
+.thead .ld.full{color:var(--ok)}
+.thead .ld.overcap{color:var(--bad);font-weight:700}
+.thead .lk{font-size:11px;color:var(--muted)}
+.ring{display:block;margin:2px auto 4px;width:96px;height:96px}
+.ring .tt{fill:var(--table);stroke:var(--line)}
+.ring .tx{fill:var(--muted);font-size:15px;font-weight:600}
+.ring .seat{stroke:var(--line);stroke-width:1.2;fill:var(--panel)}
+.chips{display:flex;flex-direction:column;gap:3px;min-height:20px}
+.chip{display:flex;align-items:center;gap:6px;padding:3px 7px;border-radius:7px;background:var(--soft);font-size:12.5px;cursor:grab;border-left:3px solid var(--c);user-select:none}
+.chip .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .sz{color:var(--muted);font-size:11px}
+.chip .pin{font-size:10px;opacity:0;cursor:pointer;filter:grayscale(1)}
+.chip:hover .pin{opacity:.45}
+.chip .pin:hover{opacity:1}
+.chip .pin.on{opacity:.9;filter:none}
+.chip .al{color:var(--bad);font-weight:700}
+.chip.dragging,.grow-row.dragging{opacity:.4}
+.dim{opacity:.28}
+.hl{box-shadow:0 0 0 2px var(--c)}
+.tbl .warn{color:var(--bad);font-size:12px;font-weight:600}
+
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:0;max-width:min(760px,calc(100vw - 32px));width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(20,10,5,.35)}
+.dlg{padding:18px 20px}
+.dlg h2{margin:0 0 12px;font-size:17px}
+.dlg .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+.dlg .row>label{min-width:110px;color:var(--muted)}
+.dlg .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.dlg textarea{width:100%;min-height:110px}
+.dlg .hint{color:var(--muted);font-size:12.5px;margin:6px 0}
+.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px 12px;margin:10px 0}
+.map label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.preview{max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.preview table{border-collapse:collapse;width:100%;font-size:12px}
+.preview td,.preview th{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.preview th{background:var(--soft);position:sticky;top:0}
+.tagrows{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}
+.tagrows .tr{display:flex;gap:8px;align-items:center}
+.tagrows input[type=color]{width:34px;height:30px;padding:2px}
+.tagrows input[type=text]{flex:1;min-width:0}
+.tokbox{flex:1;display:flex;flex-wrap:wrap;gap:5px;align-items:center;border:1px solid var(--line);border-radius:7px;padding:4px;min-width:0}
+.tokbox input{border:0;flex:1;min-width:140px;padding:3px 4px;outline:none}
+.tag .x{margin-left:2px;color:var(--muted);font-weight:700;cursor:pointer}
+.pick{display:flex;flex-wrap:wrap;gap:5px;flex:1}
+.pick .tag{opacity:.75}
+.pick .tag:hover{opacity:1}
+.tag.new{border-style:dashed;color:var(--muted);padding-left:9px}
+.tdots{display:inline-flex;gap:2px;flex:none}
+.tdots i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.tagdrop{outline:2px solid var(--accent);outline-offset:1px}
+.chip.nofit,.grow-row.nofit{outline:2px solid var(--bad);outline-offset:1px}
+.help p{margin:6px 0}
+.help ul{margin:6px 0;padding-left:20px}
+
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:9px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:10}
+#toast.show{opacity:1}
+#busy{position:fixed;inset:0;background:rgba(0,0,0,.25);display:none;align-items:center;justify-content:center;z-index:9}
+#busy div{background:var(--panel);padding:14px 22px;border-radius:10px;box-shadow:var(--shadow)}
+
+@media (max-width:760px){
+  main{grid-template-columns:1fr;grid-template-rows:45vh 1fr}
+  aside{border-right:0;border-bottom:1px solid var(--line)}
+  header,.settings{padding-left:16px;padding-right:16px}
+}
+@media print{
+  header,.settings,aside,#toast{display:none!important}
+  main{display:block}
+  body{background:#fff}
+  #floorwrap{overflow:visible;padding:0}
+  .tbl{break-inside:avoid;box-shadow:none}
+  .dim{opacity:1}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Wedding <span>Seating</span></h1>
+  <button class="primary" id="bImport">Import guests</button>
+  <button id="bAdd">+ Guest</button>
+  <span class="sep"></span>
+  <button class="primary" id="bSort" title="Re-arrange everyone except pinned guests">✨ Auto-sort</button>
+  <button id="bFill" title="Keep everyone where they are; only seat unseated guests">Seat unseated</button>
+  <button id="bUnpin">Unpin all</button>
+  <button id="bClear">Clear seats</button>
+  <span class="sep"></span>
+  <button id="bUndo" title="Undo (Ctrl/Cmd+Z)">↶</button>
+  <button id="bRedo" title="Redo (Shift+Ctrl/Cmd+Z)">↷</button>
+  <span class="grow"></span>
+  <button id="bExport">Export Excel</button>
+  <button id="bSave">Save project</button>
+  <button id="bLoad">Open project</button>
+  <button id="bPrint">Print</button>
+  <button class="ghost" id="bHelp">?</button>
+</header>
+<div class="settings">
+  <label>Tables <input type="number" id="nTables" min="1" max="200"></label>
+  <label>Seats / table <input type="number" id="nCap" min="1" max="40"></label>
+  <label>Tables per row <input type="number" id="nCols" min="1" max="20"></label>
+  <button id="bFit" title="Set number of tables to fit all guests">Fit tables to guests</button>
+  <div class="stats" id="stats"></div>
+</div>
+<main>
+  <aside>
+    <div class="sidehead">
+      <input id="search" placeholder="Search name, tag, note…">
+      <select id="filter">
+        <option value="all">All</option>
+        <option value="unseated">Unseated</option>
+        <option value="seated">Seated</option>
+        <option value="alone">Alone ⚠</option>
+        <option value="untagged">No tags</option>
+      </select>
+    </div>
+    <div class="tagbar" id="tagbar"></div>
+    <div class="bulk" id="bulk">
+      <b id="selCount"></b>
+      <input id="bulkTag" placeholder="tag" list="tagList">
+      <button id="bTagAdd">Add tag</button>
+      <button id="bTagRem">Remove tag</button>
+      <button id="bSelUnseat">Unseat</button>
+      <button id="bSelDel" class="danger">Delete</button>
+      <button id="bSelNone" class="ghost">✕</button>
+    </div>
+    <div id="glist"></div>
+    <div class="sidefoot">
+      <button id="bSelAll">Select shown</button>
+      <span class="grow"></span>
+      <button id="bTags">Manage tags</button>
+    </div>
+  </aside>
+  <div id="floorwrap"><div id="floor"></div></div>
+</main>
+<datalist id="tagList"></datalist>
+
+<dialog id="dImport"><div class="dlg">
+  <h2>Import guest list</h2>
+  <div class="row">
+    <input type="file" id="iFile" accept=".xlsx,.xls,.csv,.tsv,.txt">
+    <span class="hint">Excel or CSV. Or paste rows copied from a spreadsheet:</span>
+  </div>
+  <textarea id="iPaste" placeholder="Name [tab] Group [tab] Party size [tab] Table&#10;Anh Minh + Chị Lan	College friends	2&#10;…"></textarea>
+  <div class="row"><button id="iParse">Read pasted text</button><button id="iDemo" class="ghost">Load demo guests</button></div>
+  <div id="iStep2" hidden>
+    <div class="row" id="iSheetRow"><label>Sheet</label><select id="iSheet"></select></div>
+    <div class="row"><label>Header row</label><input type="number" id="iHeader" min="0"><span class="hint">0 = no header row</span></div>
+    <div class="map">
+      <label>Name column *<select id="mName"></select></label>
+      <label>Tag column<select id="mTag1"></select></label>
+      <label>Tag column 2<select id="mTag2"></select></label>
+      <label>Party size<select id="mSize"></select></label>
+      <label>Table number<select id="mTable"></select></label>
+      <label>Notes<select id="mNote"></select></label>
+    </div>
+    <div class="hint">Tags in one cell can be separated by , ; | or /. Rows with an empty name or a party size of 0 are skipped.</div>
+    <div class="preview" id="iPreview"></div>
+    <div class="row">
+      <label><input type="radio" name="iMode" value="replace" checked> Replace current guests</label>
+      <label><input type="radio" name="iMode" value="append"> Add to current guests</label>
+      <label><input type="checkbox" id="iUseTable" checked> Seat guests at their table number</label>
+      <label><input type="checkbox" id="iPinTable"> …and pin them there</label>
+    </div>
+  </div>
+  <div class="actions"><button id="iCancel">Cancel</button><button class="primary" id="iGo" disabled>Import</button></div>
+</div></dialog>
+
+<dialog id="dGuest"><div class="dlg">
+  <h2 id="gTitle">Guest</h2>
+  <div class="row"><label>Name</label><input id="gName" style="flex:1"></div>
+  <div class="row"><label>Party size</label><input type="number" id="gSize" min="0" max="40"><span class="hint">people who sit together (e.g. a couple = 2)</span></div>
+  <div class="row" style="align-items:flex-start"><label style="padding-top:6px">Tags</label><div class="tokbox" id="gTagBox"><input id="gTagIn" list="tagList" placeholder="Type a tag and press Enter"></div></div>
+  <div class="row" style="margin-top:-2px"><label></label><div class="pick" id="gTagPick"></div></div>
+  <div class="row"><label>Notes</label><input id="gNote" style="flex:1"></div>
+  <div class="row"><label>Table</label><select id="gTable"></select><label style="min-width:0"><input type="checkbox" id="gPin"> Pinned (auto-sort won't move)</label></div>
+  <div class="actions"><button class="danger" id="gDel" style="margin-right:auto">Delete</button><button id="gCancel">Cancel</button><button class="primary" id="gOk">Save</button></div>
+</div></dialog>
+
+<dialog id="dTags"><div class="dlg">
+  <h2>Tags</h2>
+  <p class="hint"><b>Weight</b> tells auto-sort how much a tag matters. <b>Broad</b> tags (like “Bride side” / “Groom side”) only pull tables near each other — sharing just a broad tag doesn’t count as “sitting with your group”. <b>Ignore</b> turns a tag off for sorting.</p>
+  <div class="tagrows" id="tagRows"></div>
+  <div class="actions"><button class="primary" id="tClose">Done</button></div>
+</div></dialog>
+
+<dialog id="dHelp"><div class="dlg help">
+  <h2>How it works</h2>
+  <ul>
+    <li><b>Import</b> your Excel/CSV guest list. The name, group (“Nhóm”), party size (“Số khách”) and table (“Bàn”) columns are detected automatically.</li>
+    <li><b>Tags</b>: a party can have as many tags as you like (e.g. “Groom side”, “University”, “Football team”). Ways to add them:
+      <ul>
+        <li>Double-click a guest → type a tag and press Enter, or click a suggested tag.</li>
+        <li>Drag a tag from the tag bar onto a guest — or onto a table’s title to tag everyone at that table.</li>
+        <li>Tick several guests, type a tag in the bar that appears, then <b>Add tag</b>.</li>
+        <li>On import, a cell like “College, Football” becomes two tags; you can also map a second tag column.</li>
+      </ul>
+      Click a tag to highlight everyone who has it. <b>+ New tag</b> creates one before anyone has it.</li>
+    <li><b>Party size</b>: one row can be several people (a couple, a family). They always sit at the same table.</li>
+    <li><b>Drag & drop</b> a guest onto a table’s empty space to move them, onto <b>another guest to swap</b> the two (works with guests in the list too), or back onto the list to unseat them. Drag a table’s title onto another table to swap their positions.</li>
+    <li><b>Pinning</b> 📌: moving a guest doesn’t pin them, so <b>Auto-sort</b> may move them again. Hover a guest at a table and click 📌 to pin them there; click again to unpin. <b>Seat unseated</b> never moves anyone already seated.</li>
+    <li><b>Auto-sort</b> puts people who share tags at the same table and avoids leaving anyone without someone from their group. A group is split over <b>at most 2 tables, side by side</b> (a group too big for 2 tables uses the fewest tables possible, all touching). Tables with similar groups are placed near each other. Anything that breaks these rules is marked <span style="color:var(--bad)">⚠</span> — hover the tag to see why. Run it more than once to try alternatives.</li>
+    <li><b>Seat unseated</b> keeps the current plan and only places the remaining guests.</li>
+    <li>Click a table’s seat count to change that table’s size; double-click its name to rename it (renamed tables keep their position).</li>
+    <li>Everything is saved automatically in this browser. Use <b>Save project</b> for a backup file, and <b>Export Excel</b> for the final list.</li>
+  </ul>
+  <div class="actions"><button class="primary" id="hClose">Got it</button></div>
+</div></dialog>
+
+<input type="file" id="loadFile" accept=".json" hidden>
+<div id="toast"></div>
+<div id="busy"><div>Sorting…</div></div>
+
+<script>
+'use strict';
+const KEY = 'wedding-seating-v1';
+const PALETTE = ['#e11d48','#2563eb','#16a34a','#d97706','#7c3aed','#0891b2','#c026d3','#65a30d','#ea580c','#4f46e5','#0d9488','#a16207','#db2777','#0284c7','#57534e','#9333ea'];
+const WEIGHTS = [[0,'Ignore'],[0.3,'Broad'],[1,'Normal'],[2,'Strong']];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+let S = load() || defaultState();
+let past = [], future = [];
+const ui = { search: '', filter: 'all', highlight: null, selected: new Set(), drag: null };
+
+function defaultState() {
+  return { guests: [], tables: mkTables(10, 10), defaultCap: 10, cols: 5, tagMeta: {} };
+}
+function mkTables(n, cap) { return Array.from({ length: n }, () => ({ id: uid(), name: '', cap })); }
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.guests) && Array.isArray(s.tables)) return s; } catch (e) {}
+  return null;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function snapshot() { past.push(JSON.stringify(S)); if (past.length > 80) past.shift(); future = []; }
+function undo() { if (!past.length) return toast('Nothing to undo'); future.push(JSON.stringify(S)); S = JSON.parse(past.pop()); commit(); }
+function redo() { if (!future.length) return toast('Nothing to redo'); past.push(JSON.stringify(S)); S = JSON.parse(future.pop()); commit(); }
+function commit() { save(); render(); }
+function act(fn) { snapshot(); fn(); commit(); }
+
+let toastTimer;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200); }
+
+// ---------- model helpers ----------
+const guest = id => S.guests.find(g => g.id === id);
+const tableById = id => S.tables.find(t => t.id === id);
+const tableLabel = t => t.name || ('Table ' + (S.tables.indexOf(t) + 1));
+const guestsAt = tid => S.guests.filter(g => g.table === tid);
+const loadOf = tid => guestsAt(tid).reduce((s, g) => s + g.size, 0);
+const totalPeople = () => S.guests.reduce((s, g) => s + g.size, 0);
+const totalSeats = () => S.tables.reduce((s, t) => s + t.cap, 0);
+
+function tagMeta(t) {
+  if (!S.tagMeta[t]) {
+    const used = new Set(Object.values(S.tagMeta).map(m => m.color));
+    const color = PALETTE.find(c => !used.has(c)) || `hsl(${Math.floor(Math.random() * 360)} 60% 45%)`;
+    S.tagMeta[t] = { color, weight: 1 };
+  }
+  return S.tagMeta[t];
+}
+const tw = t => (S.tagMeta[t] ? S.tagMeta[t].weight : 1);
+function tagCounts() {
+  const m = new Map(Object.keys(S.tagMeta).map(t => [t, 0])); // includes tags nobody has yet
+  for (const g of S.guests) for (const t of g.tags) m.set(t, (m.get(t) || 0) + g.size);
+  return m;
+}
+function gColor(g) {
+  const t = g.tags.find(t => tw(t) >= 1) || g.tags[0];
+  return t ? tagMeta(t).color : '#a8a29e';
+}
+function parseTags(s) { return [...new Set(String(s || '').split(/[,;|\/\n]/).map(x => x.trim()).filter(Boolean))]; }
+function setTableCount(n) {
+  n = Math.max(1, Math.min(200, n | 0));
+  while (S.tables.length < n) S.tables.push({ id: uid(), name: '', cap: S.defaultCap });
+  if (S.tables.length > n) {
+    const gone = new Set(S.tables.slice(n).map(t => t.id));
+    S.guests.forEach(g => { if (gone.has(g.table)) { g.table = null; g.pinned = false; } });
+    S.tables.length = n;
+  }
+}
+
+// Similarity between two tag lists.
+// v      : affinity used for scoring (0..1)
+// group  : true when they share a non-broad tag, i.e. they count as "same group" company
+function simTags(a, b) {
+  if (!a.length || !b.length) return { v: 0, group: false };
+  let inter = 0, uni = 0;
+  for (const t of a) { const w = tw(t); uni += w; if (b.includes(t)) inter += w; }
+  for (const t of b) if (!a.includes(t)) uni += tw(t);
+  if (inter <= 0 || uni <= 0) return { v: 0, group: false };
+  const group = a.some(t => tw(t) >= 1 && b.includes(t));
+  return { v: (group ? 0.5 : 0.15) + 0.5 * inter / uni, group };
+}
+
+// ---------- group-split rules ----------
+// A "group" is a tag with weight Normal or Strong. A group may use at most 2 tables
+// (or the fewest possible, if it is too big for 2), and its tables must sit side by side.
+function commonCap() {
+  const cc = new Map(); S.tables.forEach(t => cc.set(t.cap, (cc.get(t.cap) || 0) + 1));
+  const top = [...cc].sort((a, b) => b[1] - a[1])[0];
+  return top ? top[0] : S.defaultCap;
+}
+const allowedTables = (people, C) => Math.max(2, Math.ceil(people / C));
+// orthogonal neighbours of each table position in the grid
+function gridNeighbours(T, cols) {
+  return Array.from({ length: T }, (_, p) => {
+    const c = p % cols, out = [];
+    if (c > 0) out.push(p - 1);
+    if (c < cols - 1 && p + 1 < T) out.push(p + 1);
+    if (p - cols >= 0) out.push(p - cols);
+    if (p + cols < T) out.push(p + cols);
+    return out;
+  });
+}
+function components(ts, nbr) {
+  const inSet = new Set(ts), seen = new Set(); let comps = 0;
+  for (const t of ts) {
+    if (seen.has(t)) continue;
+    comps++; seen.add(t); const st = [t];
+    while (st.length) { const x = st.pop(); for (const y of nbr[x]) if (inSet.has(y) && !seen.has(y)) { seen.add(y); st.push(y); } }
+  }
+  return comps;
+}
+
+// Which seated guests have nobody from their group at their table, although such people exist?
+// Which groups are spread over too many tables, or over tables that aren't next to each other?
+function analyze() {
+  const people = S.guests.filter(g => g.size > 0);
+  const memo = new Map();
+  const sim = (a, b) => {
+    const ka = a.tags.join('|'), kb = b.tags.join('|'), k = ka < kb ? ka + '§' + kb : kb + '§' + ka;
+    if (!memo.has(k)) memo.set(k, simTags(a.tags, b.tags));
+    return memo.get(k);
+  };
+  const hasMate = new Map();
+  for (const g of people) hasMate.set(g.id, people.some(h => h !== g && sim(g, h).group));
+  const alone = new Set();
+  for (const t of S.tables) {
+    const gs = people.filter(g => g.table === t.id);
+    for (const g of gs) {
+      if (!hasMate.get(g.id) || g.size > 1) continue;
+      if (!gs.some(h => h !== g && sim(g, h).group)) alone.add(g.id);
+    }
+  }
+  const split = new Map(); // tag -> problem text
+  const C = commonCap(), nbr = gridNeighbours(S.tables.length, Math.max(1, S.cols | 0));
+  const pos = new Map(S.tables.map((t, i) => [t.id, i]));
+  const byTag = new Map();
+  for (const g of people) for (const tag of g.tags) {
+    if (tw(tag) < 1) continue;
+    if (!byTag.has(tag)) byTag.set(tag, { total: 0, ts: new Set() });
+    const e = byTag.get(tag); e.total += g.size;
+    if (g.table && pos.has(g.table)) e.ts.add(pos.get(g.table));
+  }
+  for (const [tag, e] of byTag) {
+    const ts = [...e.ts], allowed = allowedTables(e.total, C);
+    const probs = [];
+    if (ts.length > allowed) probs.push(`spread over ${ts.length} tables (max ${allowed})`);
+    if (ts.length > 1 && components(ts, nbr) > 1) probs.push('tables not next to each other');
+    if (probs.length) split.set(tag, probs.join(', '));
+  }
+  return { alone, split };
+}
+
+// ---------- auto-sort ----------
+function autoSort(mode) {
+  const T = S.tables.length;
+  if (!T) return toast('Add some tables first');
+  snapshot();
+  const t0 = performance.now();
+  const cols = Math.max(1, S.cols | 0);
+  const nbr = gridNeighbours(T, cols);
+  const tIndex = new Map(S.tables.map((t, i) => [t.id, i]));
+  const caps = S.tables.map(t => t.cap);
+  const parties = S.guests.filter(g => g.size > 0);
+  const n = parties.length;
+  const size = parties.map(g => g.size);
+  const fixed = new Uint8Array(n);
+  let asg = new Int32Array(n).fill(-1);
+  parties.forEach((g, i) => {
+    const ti = g.table != null ? tIndex.get(g.table) : undefined;
+    if (ti !== undefined && (mode === 'fill' || g.pinned)) { fixed[i] = 1; asg[i] = ti; }
+  });
+
+  // pairwise affinity + "same group" relation
+  const M = new Float32Array(n * n), G = new Uint8Array(n * n);
+  const mates = Array.from({ length: n }, () => []);
+  const memo = new Map();
+  const keys = parties.map(g => g.tags.slice().sort().join('|'));
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const k = keys[i] + '§' + keys[j];
+    let s = memo.get(k);
+    if (!s) { s = simTags(parties[i].tags, parties[j].tags); memo.set(k, s); }
+    if (s.v > 0) {
+      M[i * n + j] = M[j * n + i] = s.v;
+      mates[i].push(j); mates[j].push(i);
+      if (s.group) G[i * n + j] = G[j * n + i] = 1;
+    }
+  }
+  const hasGroupMate = Array.from({ length: n }, (_, i) => mates[i].some(j => G[i * n + j]));
+
+  // group tags: how many people at each table have each group tag
+  const gTags = [...new Set(parties.flatMap(g => g.tags))].filter(t => tw(t) >= 1);
+  const K = gTags.length, kIdx = new Map(gTags.map((t, k) => [t, k]));
+  const ptags = parties.map(g => g.tags.filter(t => kIdx.has(t)).map(t => kIdx.get(t)));
+  const C = commonCap();
+  const tagTotal = new Float64Array(K);
+  parties.forEach((g, i) => ptags[i].forEach(k => { tagTotal[k] += size[i]; }));
+  const allowed = Array.from(tagTotal, s => allowedTables(s, C));
+  const cnt = new Int32Array(K * T);
+  const addCnt = (i, t, d) => { if (t >= T) return; for (const k of ptags[i]) cnt[k * T + t] += d * size[i]; };
+
+  const rem = caps.slice();
+  const members = Array.from({ length: T + 1 }, () => []); // index T = unseated pool
+  rem.push(Infinity);
+  const locked = S.tables.map(t => !!t.name); // whole-table moves not allowed
+  for (let i = 0; i < n; i++) if (fixed[i]) { members[asg[i]].push(i); rem[asg[i]] -= size[i]; addCnt(i, asg[i], 1); locked[asg[i]] = true; }
+
+  // --- 1. starting plan: lay the groups along a snake path through the tables (each table is beside the
+  //        previous one), searching for the group order that keeps every group within its allowed number
+  //        of tables and leaves nobody as a lone piece ---
+  const snake = [];
+  for (let r = 0; r * cols < T; r++) {
+    const row = []; for (let c = 0; c < cols && r * cols + c < T; c++) row.push(r * cols + c);
+    if (r % 2) row.reverse();
+    snake.push(...row);
+  }
+  const place = (i, t) => { asg[i] = t; members[t].push(i); if (t < T) { rem[t] -= size[i]; addCnt(i, t, 1); } };
+  const maxCap = Math.max(...caps);
+  const groups = new Map();
+  for (let i = 0; i < n; i++) {
+    if (fixed[i]) continue;
+    if (size[i] > maxCap) { place(i, T); continue; } // can never fit one table
+    if (!groups.has(keys[i])) groups.set(keys[i], []);
+    groups.get(keys[i]).push(i);
+  }
+  const gsum = idxs => idxs.reduce((s, i) => s + size[i], 0);
+  const units = [], loose = [];
+  for (const [key, idxs] of groups) (key ? units.push(idxs.sort((a, b) => size[b] - size[a])) : loose.push(...idxs));
+  const uTotal = units.map(gsum), uAllowed = uTotal.map(s => allowedTables(s, C));
+  const loosePeople = gsum(loose);
+  // tables where pinned/kept guests of the same group already sit: that group grows outward from there
+  const anchors = units.map(idxs => {
+    const i0 = idxs[0], ts = new Map();
+    for (let j = 0; j < n; j++) if (fixed[j] && G[i0 * n + j]) ts.set(asg[j], (ts.get(asg[j]) || 0) + size[j]);
+    return [...ts.keys()].sort((a, b) => ts.get(b) - ts.get(a));
+  });
+  const extra = []; // anchored guests that found no seat near their group
+  const simulate = (order, skip, commit) => {
+    const r = rem.slice(0, T);
+    let p = 0, cost = 0;
+    if (commit) extra.length = 0;
+    for (let u = 0; u < units.length; u++) {
+      if (!anchors[u].length) continue;
+      const pending = units[u].slice(), used = new Set(anchors[u]);
+      const fillT = t => {
+        for (let k; pending.length && (k = pending.findIndex(i => size[i] <= r[t])) >= 0;) {
+          const i = pending.splice(k, 1)[0]; r[t] -= size[i]; if (commit) place(i, t);
+        }
+      };
+      anchors[u].forEach(fillT);
+      while (pending.length) {
+        let best = -1;
+        for (const t0 of used) for (const t of nbr[t0]) if (!used.has(t) && r[t] > 0 && (best < 0 || r[t] > r[best])) best = t;
+        if (best < 0) break;
+        used.add(best); fillT(best);
+      }
+      cost += 100 * Math.max(0, used.size - uAllowed[u]) + 100 * gsum(pending) + used.size;
+      if (commit) extra.push(...pending);
+    }
+    for (const u of order) {
+      if (anchors[u].length) continue;
+      if (skip[u] && p < T && r[snake[p]] < caps[snake[p]]) p++; // start this group on a fresh table
+      const pending = units[u].slice(), pieces = [];
+      let piece = 0;
+      while (pending.length) {
+        if (p >= T) { for (const i of pending) { cost += 1000 * size[i]; if (commit) place(i, T); } break; }
+        const t = snake[p];
+        const k = pending.findIndex(i => size[i] <= r[t]); // largest party that still fits here
+        if (k < 0) { if (piece) pieces.push(piece); piece = 0; p++; continue; }
+        const i = pending.splice(k, 1)[0];
+        r[t] -= size[i]; piece += size[i];
+        if (commit) place(i, t);
+      }
+      if (piece) pieces.push(piece);
+      cost += 100 * Math.max(0, pieces.length - uAllowed[u]) + pieces.length;
+      if (uTotal[u] > 1) for (const x of pieces) if (x === 1) cost += 50;
+    }
+    let free = 0; for (let t = 0; t < T; t++) free += r[t];
+    return cost + 1000 * Math.max(0, loosePeople - free);
+  };
+  let order = units.map((_, u) => u).sort((a, b) => uTotal[b] - uTotal[a]);
+  let skip = new Uint8Array(units.length);
+  let cc = simulate(order, skip), bc = cc, bestO = order.slice(), bestS = skip.slice();
+  const PLAN_ITERS = units.length > 1 ? 5000 : 0;
+  for (let it = 0; it < PLAN_ITERS; it++) {
+    const o2 = order.slice(), s2 = skip.slice(), m = Math.random();
+    const a = (Math.random() * o2.length) | 0, b = (Math.random() * o2.length) | 0;
+    if (m < 0.4) [o2[a], o2[b]] = [o2[b], o2[a]];
+    else if (m < 0.8) o2.splice(b, 0, o2.splice(a, 1)[0]);
+    else s2[o2[a]] ^= 1;
+    const c2 = simulate(o2, s2), temp = 30 * (1 - it / PLAN_ITERS) + 0.5;
+    if (c2 <= cc || Math.random() < Math.exp((cc - c2) / temp)) {
+      order = o2; skip = s2; cc = c2;
+      if (cc < bc) { bc = cc; bestO = order.slice(); bestS = skip.slice(); }
+    }
+  }
+  simulate(bestO, bestS, true);
+  // guests without tags fill whatever seats are left
+  for (const i of [...extra, ...loose].sort((a, b) => size[b] - size[a])) {
+    let best = -1;
+    for (let t = 0; t < T; t++) if (rem[t] >= size[i] && (best < 0 || rem[t] < rem[best])) best = t;
+    place(i, best < 0 ? T : best);
+  }
+
+  // --- 2. simulated annealing: party moves, party swaps, whole-table swaps ---
+  const LONE = 60, PAIR = 10, UNSEATED = 400, SPREAD = 90, GAP = 70;
+  const score = t => {
+    const m = members[t];
+    if (t === T) { let s = 0; for (const i of m) s -= UNSEATED * size[i]; return s; }
+    let s = 0;
+    for (let a = 0; a < m.length; a++) {
+      const i = m[a]; let comp = size[i] - 1;
+      for (let b = 0; b < m.length; b++) {
+        if (a === b) continue;
+        const j = m[b], v = M[i * n + j];
+        if (v > 0) { if (G[i * n + j]) comp += size[j]; if (b > a) s += v * size[i] * size[j]; }
+      }
+      if (hasGroupMate[i]) { if (comp === 0) s -= LONE * size[i]; else if (comp === 1) s -= PAIR * size[i]; }
+    }
+    return s;
+  };
+  const tagCost = k => {
+    const ts = [], base = k * T;
+    for (let t = 0; t < T; t++) if (cnt[base + t] > 0) ts.push(t);
+    if (ts.length <= 1) return 0;
+    return SPREAD * Math.max(0, ts.length - allowed[k]) + GAP * (components(ts, nbr) - 1);
+  };
+  const sc = members.map((_, t) => score(t));
+  const tc = Float64Array.from({ length: K }, (_, k) => tagCost(k));
+  const sum = a => { let s = 0; for (const x of a) s += x; return s; };
+  let cur = sum(sc) - sum(tc), best = cur, bestAsg = asg.slice();
+  const movable = []; for (let i = 0; i < n; i++) if (!fixed[i]) movable.push(i);
+  const swappable = []; for (let t = 0; t < T; t++) if (!locked[t]) swappable.push(t);
+  const rnd = k => (Math.random() * k) | 0;
+  const removeFrom = (t, i) => { const m = members[t]; m.splice(m.indexOf(i), 1); };
+  const union = (a, b) => b.length ? [...new Set([...a, ...b])] : a;
+  const iters = movable.length ? Math.min(500000, 2000 * movable.length + 20000) : 0;
+  const T0 = 6, T1 = 0.02;
+  for (let it = 0; it < iters; it++) {
+    const temp = T0 * Math.pow(T1 / T0, it / iters);
+    const accept = d => d >= 0 || Math.random() < Math.exp(d / temp);
+
+    if (mode === 'all' && swappable.length > 1 && Math.random() < 0.04) {
+      // swap everything at two tables (moves a whole group next to its other half)
+      const a = swappable[rnd(swappable.length)], b = swappable[rnd(swappable.length)];
+      if (a === b) continue;
+      const la = caps[a] - rem[a], lb = caps[b] - rem[b];
+      if (la > caps[b] || lb > caps[a]) continue;
+      const ks = []; for (const i of members[a]) ks.push(...ptags[i]); for (const i of members[b]) ks.push(...ptags[i]);
+      const kset = [...new Set(ks)];
+      const swapAB = () => {
+        for (const k of kset) { const x = cnt[k * T + a]; cnt[k * T + a] = cnt[k * T + b]; cnt[k * T + b] = x; }
+        [members[a], members[b]] = [members[b], members[a]];
+        for (const i of members[a]) asg[i] = a; for (const i of members[b]) asg[i] = b;
+        const ra = rem[a]; rem[a] = caps[a] - (caps[b] - rem[b]); rem[b] = caps[b] - (caps[a] - ra);
+        [sc[a], sc[b]] = [sc[b], sc[a]];
+      };
+      const old = kset.reduce((s, k) => s + tc[k], 0);
+      swapAB();
+      const nk = kset.map(tagCost), d = old - sum(nk);
+      if (accept(d)) { kset.forEach((k, x) => { tc[k] = nk[x]; }); cur += d; } else swapAB();
+    } else {
+      const i = movable[rnd(movable.length)];
+      const from = asg[i] < 0 ? T : asg[i];
+      let to;
+      if (mates[i].length && Math.random() < 0.6) { to = asg[mates[i][rnd(mates[i].length)]]; if (to < 0) continue; }
+      else to = rnd(T);
+      if (to === from || to === T) continue;
+      if (rem[to] >= size[i]) {
+        const ks = ptags[i], old = sc[from] + sc[to] - ks.reduce((s, k) => s + tc[k], 0);
+        removeFrom(from, i); members[to].push(i); addCnt(i, from, -1); addCnt(i, to, 1);
+        const nf = score(from), nt = score(to), nk = ks.map(tagCost), d = nf + nt - sum(nk) - old;
+        if (accept(d)) {
+          sc[from] = nf; sc[to] = nt; ks.forEach((k, x) => { tc[k] = nk[x]; }); cur += d;
+          rem[from] += size[i]; rem[to] -= size[i]; asg[i] = to;
+        } else { members[to].pop(); members[from].push(i); addCnt(i, to, -1); addCnt(i, from, 1); }
+      } else {
+        const m = members[to]; if (!m.length) continue;
+        const j = m[rnd(m.length)];
+        if (fixed[j]) continue;
+        if (rem[to] + size[j] - size[i] < 0 || rem[from] + size[i] - size[j] < 0) continue;
+        const ks = union(ptags[i], ptags[j]), old = sc[from] + sc[to] - ks.reduce((s, k) => s + tc[k], 0);
+        removeFrom(from, i); removeFrom(to, j); members[to].push(i); members[from].push(j);
+        addCnt(i, from, -1); addCnt(i, to, 1); addCnt(j, to, -1); addCnt(j, from, 1);
+        const nf = score(from), nt = score(to), nk = ks.map(tagCost), d = nf + nt - sum(nk) - old;
+        if (accept(d)) {
+          sc[from] = nf; sc[to] = nt; ks.forEach((k, x) => { tc[k] = nk[x]; }); cur += d;
+          rem[from] += size[i] - size[j]; rem[to] += size[j] - size[i];
+          asg[i] = to; asg[j] = from === T ? -1 : from;
+        } else {
+          members[to].pop(); members[from].pop(); members[from].push(i); members[to].push(j);
+          addCnt(i, to, -1); addCnt(i, from, 1); addCnt(j, from, -1); addCnt(j, to, 1);
+        }
+      }
+    }
+    if (cur > best + 1e-9) { best = cur; bestAsg = asg.slice(); }
+  }
+  asg = bestAsg;
+  for (let i = 0; i < n; i++) if (asg[i] === T) asg[i] = -1;
+
+  // write back seating (indices refer to current table order)
+  parties.forEach((g, i) => { if (!fixed[i]) { g.table = asg[i] >= 0 ? S.tables[asg[i]].id : null; g.pinned = false; } });
+
+  // --- 3. move similar tables next to each other without breaking up any group (full sort only) ---
+  if (mode === 'all') arrangeTables();
+
+  const unseated = S.guests.filter(g => g.size > 0 && !g.table).reduce((s, g) => s + g.size, 0);
+  const an = analyze();
+  commit();
+  toast(`Sorted in ${Math.round(performance.now() - t0)} ms` +
+    (unseated ? ` · ${unseated} people don't fit — add tables or seats` : ' · everyone seated') +
+    (an.alone.size ? ` · ${an.alone.size} without their group ⚠` : '') +
+    (an.split.size ? ` · ${an.split.size} group(s) split badly ⚠ — try again or add a table` : ''));
+}
+
+function arrangeTables() {
+  const T = S.tables.length, cols = Math.max(1, S.cols | 0);
+  const locked = S.tables.map(t => !!t.name || S.guests.some(g => g.table === t.id && g.pinned));
+  const prof = S.tables.map(t => {
+    const m = new Map();
+    for (const g of guestsAt(t.id)) for (const tag of g.tags) m.set(tag, (m.get(tag) || 0) + g.size * tw(tag));
+    let norm = 0; for (const v of m.values()) norm += v * v;
+    return { m, norm: Math.sqrt(norm) };
+  });
+  const cos = (a, b) => {
+    if (!a.norm || !b.norm) return 0;
+    let s = 0; for (const [k, v] of a.m) { const w = b.m.get(k); if (w) s += v * w; }
+    return s / (a.norm * b.norm);
+  };
+  const W = Array.from({ length: T }, (_, i) => Array.from({ length: T }, (_, j) => i === j ? 0 : cos(prof[i], prof[j])));
+  const edges = [];
+  for (let p = 0; p < T; p++) {
+    const r = Math.floor(p / cols), c = p % cols;
+    for (const [dr, dc, w] of [[0, 1, 1], [1, 0, 1], [1, 1, 0.4], [1, -1, 0.4]]) {
+      const rr = r + dr, cc = c + dc, q = rr * cols + cc;
+      if (cc >= 0 && cc < cols && q < T) edges.push([p, q, w]);
+    }
+  }
+  // tables (by original index) holding each group tag; positions must stay connected
+  const nbr = gridNeighbours(T, cols);
+  const groupTables = [];
+  const byTag = new Map();
+  S.tables.forEach((t, ti) => guestsAt(t.id).forEach(g => g.tags.forEach(tag => {
+    if (tw(tag) < 1) return;
+    if (!byTag.has(tag)) byTag.set(tag, new Set());
+    byTag.get(tag).add(ti);
+  })));
+  for (const s of byTag.values()) if (s.size > 1) groupTables.push([...s]);
+  const pos = S.tables.map((_, i) => i); // pos[position] = original table index
+  const total = () => {
+    const where = new Int32Array(T); pos.forEach((ti, p) => { where[ti] = p; });
+    let s = edges.reduce((acc, [p, q, w]) => acc + w * W[pos[p]][pos[q]], 0);
+    for (const ts of groupTables) s -= 50 * (components(ts.map(ti => where[ti]), nbr) - 1);
+    return s;
+  };
+  const free = pos.filter(p => !locked[p]);
+  if (free.length < 2) return;
+  let cur = total(), best = cur, bestPos = pos.slice();
+  const iters = 20000;
+  for (let it = 0; it < iters; it++) {
+    const temp = 0.5 * Math.pow(0.002, it / iters);
+    const a = free[(Math.random() * free.length) | 0], b = free[(Math.random() * free.length) | 0];
+    if (a === b) continue;
+    [pos[a], pos[b]] = [pos[b], pos[a]];
+    const nv = total(), d = nv - cur;
+    if (d >= 0 || Math.random() < Math.exp(d / temp)) { cur = nv; if (cur > best) { best = cur; bestPos = pos.slice(); } }
+    else [pos[a], pos[b]] = [pos[b], pos[a]];
+  }
+  S.tables = bestPos.map(i => S.tables[i]);
+}
+
+// ---------- rendering ----------
+function render() {
+  $('#nTables').value = S.tables.length;
+  $('#nCap').value = S.defaultCap;
+  $('#nCols').value = S.cols;
+  const an = analyze();
+  renderStats(an); renderTags(an); renderList(an); renderFloor(an);
+}
+function renderStats(an) {
+  const people = totalPeople(), seats = totalSeats();
+  const seated = S.guests.filter(g => g.table).reduce((s, g) => s + g.size, 0);
+  const lack = people - seats;
+  $('#stats').innerHTML =
+    `<span><b>${people}</b> people · <b>${S.guests.length}</b> parties</span>` +
+    `<span class="${lack > 0 ? 'bad' : ''}"><b>${seats}</b> seats${lack > 0 ? ` (need ${lack} more)` : ''}</span>` +
+    `<span class="${seated < people ? 'warn' : ''}"><b>${seated}</b> seated</span>` +
+    `<span class="${an.alone.size ? 'bad' : ''}"><b>${an.alone.size}</b> alone ⚠</span>` +
+    `<span class="${an.split.size ? 'bad' : ''}" title="${esc([...an.split].map(([t, p]) => t + ': ' + p).join('\n') || 'Every group sits at 1 table, or at 2 tables side by side (bigger groups: fewest tables, all touching)')}"><b>${an.split.size}</b> groups split ⚠</span>`;
+}
+function renderTags(an) {
+  an = an || analyze();
+  const counts = tagCounts();
+  const tags = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b));
+  $('#tagbar').innerHTML = tags.map(t => `<span class="tag ${ui.highlight === t ? 'on' : ''}" draggable="true" data-tag="${esc(t)}" style="--c:${tagMeta(t).color}" title="${an.split.has(t) ? '⚠ ' + esc(an.split.get(t)) + '\n' : ''}Click to highlight · drag onto a guest (or a table's title) to add this tag"><i></i>${esc(t)} <small>${counts.get(t)}</small>${an.split.has(t) ? ' <b style="color:var(--bad)">⚠</b>' : ''}</span>`).join('')
+    + '<span class="tag new" id="bNewTag" title="Create a tag">+ New tag</span>';
+  $('#tagList').innerHTML = tags.map(t => `<option value="${esc(t)}">`).join('');
+}
+function shownGuests(an) {
+  const q = ui.search.trim().toLowerCase();
+  return S.guests.filter(g => {
+    if (ui.filter === 'unseated' && g.table) return false;
+    if (ui.filter === 'seated' && !g.table) return false;
+    if (ui.filter === 'alone' && !an.alone.has(g.id)) return false;
+    if (ui.filter === 'untagged' && g.tags.length) return false;
+    if (q && !(g.name.toLowerCase().includes(q) || g.tags.some(t => t.toLowerCase().includes(q)) || (g.note || '').toLowerCase().includes(q))) return false;
+    return true;
+  });
+}
+function renderList(an) {
+  an = an || analyze();
+  const list = shownGuests(an).slice().sort((a, b) => (a.table ? 1 : 0) - (b.table ? 1 : 0));
+  const idx = new Map(S.tables.map((t, i) => [t.id, i]));
+  $('#glist').innerHTML = list.length ? list.map(g => {
+    const t = g.table ? tableById(g.table) : null;
+    const cls = ui.highlight ? (g.tags.includes(ui.highlight) ? '' : 'dim') : '';
+    return `<div class="grow-row ${cls}" draggable="true" data-gid="${g.id}" title="${esc(g.tags.join(', '))}${g.note ? ' — ' + esc(g.note) : ''}">
+      <input type="checkbox" data-sel="${g.id}" ${ui.selected.has(g.id) ? 'checked' : ''}>
+      <span class="dot" style="--c:${gColor(g)}"></span>
+      <span class="nm">${esc(g.name)}${g.size !== 1 ? ` <span class="badge">×${g.size}</span>` : ''}${an.alone.has(g.id) ? ' <span style="color:var(--bad)">⚠</span>' : ''}</span>
+      <span class="tg">${esc(g.tags.join(', '))}</span>
+      ${t ? `<span class="badge seated">${g.pinned ? '📌' : ''}${esc(t.name || 'T' + (idx.get(t.id) + 1))}</span>` : '<span class="badge">—</span>'}
+    </div>`;
+  }).join('') : `<div class="empty">${S.guests.length ? 'No guests match.' : 'No guests yet.<br>Click <b>Import guests</b> to load your list.'}</div>`;
+  const nSel = ui.selected.size;
+  $('#bulk').classList.toggle('show', nSel > 0);
+  $('#selCount').textContent = nSel + ' selected';
+}
+function renderFloor(an) {
+  const floor = $('#floor');
+  floor.style.gridTemplateColumns = `repeat(${Math.max(1, S.cols)}, minmax(190px, 1fr))`;
+  floor.innerHTML = S.tables.map((t, i) => tableHTML(t, i, an)).join('');
+}
+function tableHTML(t, i, an) {
+  const gs = guestsAt(t.id);
+  const load = gs.reduce((s, g) => s + g.size, 0);
+  const seats = [];
+  for (const g of gs) for (let k = 0; k < g.size; k++) seats.push(g);
+  const N = Math.max(t.cap, seats.length);
+  let dots = '';
+  const r = N > 14 ? 4.2 : 5.6;
+  for (let k = 0; k < N; k++) {
+    const a = -Math.PI / 2 + 2 * Math.PI * k / N, x = 50 + 40 * Math.cos(a), y = 50 + 40 * Math.sin(a);
+    const g = seats[k];
+    const over = k >= t.cap;
+    dots += `<circle class="seat" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" ${g ? `style="fill:${gColor(g)};stroke:${over ? 'var(--bad)' : 'none'}${ui.highlight && !g.tags.includes(ui.highlight) ? ';opacity:.25' : ''}"` : ''}><title>${g ? esc(g.name) : 'empty'}</title></circle>`;
+  }
+  const lonely = gs.filter(g => an.alone.has(g.id)).length;
+  const locked = t.name || gs.some(g => g.pinned);
+  const chips = gs.map(g => {
+    const cls = ui.highlight ? (g.tags.includes(ui.highlight) ? 'hl' : 'dim') : '';
+    return `<div class="chip ${cls}" draggable="true" data-gid="${g.id}" style="--c:${gColor(g)}" title="${esc(g.name)}${g.tags.length ? '\n' + esc(g.tags.join(', ')) : ''}${g.note ? '\n' + esc(g.note) : ''}${an.alone.has(g.id) ? '\n⚠ nobody from their group at this table' : ''}">
+      <span class="nm">${esc(g.name)}</span>${g.tags.length > 1 ? `<span class="tdots">${g.tags.map(t => `<i style="--c:${tagMeta(t).color}"></i>`).join('')}</span>` : ''}${g.size !== 1 ? `<span class="sz">×${g.size}</span>` : ''}${an.alone.has(g.id) ? '<span class="al">⚠</span>' : ''}<span class="pin ${g.pinned ? 'on' : ''}" data-pin="${g.id}" title="${g.pinned ? 'Pinned — auto-sort keeps them here. Click to unpin' : 'Click to pin here (auto-sort won’t move them)'}">📌</span>
+    </div>`;
+  }).join('');
+  return `<div class="tbl" data-tid="${t.id}">
+    <div class="thead" draggable="true" data-thead="${t.id}" title="Drag onto another table to swap positions">
+      <span class="tn" data-rename="${t.id}" title="Double-click to rename">${esc(tableLabel(t))}</span>
+      ${locked ? '<span class="lk" title="Stays in place when auto-sorting">📍</span>' : ''}
+      <span class="ld ${load > t.cap ? 'overcap' : load === t.cap ? 'full' : ''}" data-cap="${t.id}" title="Click to change seats for this table">${load}/${t.cap}</span>
+    </div>
+    <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="tt" cx="50" cy="50" r="27"/><text class="tx" x="50" y="55" text-anchor="middle">${i + 1}</text>${dots}</svg>
+    ${lonely ? `<div class="warn">⚠ ${lonely} without their group</div>` : ''}
+    <div class="chips">${chips}</div>
+  </div>`;
+}
+
+// ---------- drag & drop ----------
+document.addEventListener('dragstart', e => {
+  const tg = e.target.closest && e.target.closest('#tagbar [data-tag]');
+  if (tg) { ui.drag = { type: 'tag', tag: tg.dataset.tag }; e.dataTransfer.setData('text/plain', tg.dataset.tag); e.dataTransfer.effectAllowed = 'copy'; return; }
+  const th = e.target.closest && e.target.closest('[data-thead]');
+  if (th) { ui.drag = { type: 'table', id: th.dataset.thead }; e.dataTransfer.setData('text/plain', 'table'); e.dataTransfer.effectAllowed = 'move'; return; }
+  const el = e.target.closest && e.target.closest('[data-gid]');
+  if (!el) return;
+  ui.drag = { type: 'guest', id: el.dataset.gid };
+  e.dataTransfer.setData('text/plain', guest(el.dataset.gid)?.name || '');
+  e.dataTransfer.effectAllowed = 'move';
+  el.classList.add('dragging');
+});
+document.addEventListener('dragend', () => {
+  ui.drag = null;
+  document.querySelectorAll('.dragging,.over,.nofit,.tswap,.dropping,.tagdrop').forEach(x => x.classList.remove('dragging', 'over', 'nofit', 'tswap', 'dropping', 'tagdrop'));
+});
+function clearHover() { document.querySelectorAll('.over,.nofit,.tswap,.dropping,.tagdrop').forEach(x => x.classList.remove('over', 'nofit', 'tswap', 'dropping', 'tagdrop')); }
+// where a dragged tag would land: one guest, or everyone at a table (dropped on its title)
+function tagTarget(e) {
+  const g = e.target.closest('#glist [data-gid], .chip');
+  if (g) return { el: g, ids: [g.dataset.gid] };
+  const th = e.target.closest('[data-thead]');
+  if (th) return { el: th.closest('.tbl'), ids: guestsAt(th.dataset.thead).map(x => x.id) };
+  return null;
+}
+document.addEventListener('dragover', e => {
+  if (!ui.drag) return;
+  const tblEl = e.target.closest('.tbl');
+  const listEl = e.target.closest('#glist');
+  clearHover();
+  if (ui.drag.type === 'tag') {
+    const tt = tagTarget(e);
+    if (tt && tt.ids.length) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; tt.el.classList.add('tagdrop'); }
+    return;
+  }
+  if (ui.drag.type === 'table') {
+    if (tblEl && tblEl.dataset.tid !== ui.drag.id) { e.preventDefault(); tblEl.classList.add('tswap'); }
+    return;
+  }
+  const g = guest(ui.drag.id);
+  const tgtEl = e.target.closest('#glist [data-gid], .chip');
+  const tgt = tgtEl && tgtEl.dataset.gid !== g.id ? guest(tgtEl.dataset.gid) : null;
+  if (tgt && tgt.table !== g.table) { // hovering another guest: swap preview
+    e.preventDefault();
+    const ok = canSwap(g, tgt);
+    tgtEl.classList.add(ok ? 'tagdrop' : 'nofit');
+    if (tblEl) tblEl.classList.add(ok ? 'over' : 'nofit');
+    return;
+  }
+  if (listEl) { e.preventDefault(); listEl.classList.add('dropping'); return; }
+  if (tblEl) {
+    e.preventDefault();
+    const t = tableById(tblEl.dataset.tid);
+    const fits = g.table === t.id || t.cap - loadOf(t.id) >= g.size;
+    tblEl.classList.add(fits ? 'over' : 'nofit');
+  }
+});
+document.addEventListener('drop', e => {
+  if (!ui.drag) return;
+  e.preventDefault();
+  const d = ui.drag; ui.drag = null; clearHover();
+  const tblEl = e.target.closest('.tbl');
+  if (d.type === 'tag') {
+    const tt = tagTarget(e); if (!tt) return;
+    const gs = tt.ids.map(guest).filter(g => g && !g.tags.includes(d.tag));
+    if (!gs.length) return toast(`Already tagged “${d.tag}”`);
+    act(() => gs.forEach(g => g.tags.push(d.tag)));
+    toast(gs.length === 1 ? `${gs[0].name} → ${d.tag}` : `Added “${d.tag}” to ${gs.length} guests`);
+    return;
+  }
+  if (d.type === 'table') {
+    if (!tblEl) return;
+    const a = S.tables.findIndex(t => t.id === d.id), b = S.tables.findIndex(t => t.id === tblEl.dataset.tid);
+    if (a < 0 || b < 0 || a === b) return;
+    act(() => { [S.tables[a], S.tables[b]] = [S.tables[b], S.tables[a]]; });
+    return;
+  }
+  if (e.target.closest('#glist')) { const row = e.target.closest('#glist [data-gid]'); return dropGuest(d.id, null, row && row.dataset.gid); }
+  if (tblEl) { const chip = e.target.closest('.chip'); dropGuest(d.id, tblEl.dataset.tid, chip && chip.dataset.gid); }
+});
+// Dropped on a guest (at another table or in the list) → the two swap places.
+// Dropped on a table's empty area → move there. Dropped on the list → unseat.
+// Moving never changes whether a guest is pinned.
+function dropGuest(gid, tid, targetGid) {
+  const g = guest(gid); if (!g) return;
+  const h = targetGid && targetGid !== gid ? guest(targetGid) : null;
+  if (h && h.table !== g.table) return swapGuests(g, h);
+  if (tid === null) { if (g.table) act(() => { g.table = null; g.pinned = false; }); return; }
+  if (g.table === tid) return;
+  const t = tableById(tid), free = t.cap - loadOf(tid);
+  if (free >= g.size) { act(() => { g.table = tid; }); return; }
+  toast(`${tableLabel(t)} has ${free} free seat${free === 1 ? '' : 's'} — drop onto a guest to swap places, or raise its seat count`);
+}
+const freeSeats = tid => tid ? tableById(tid).cap - loadOf(tid) : Infinity;
+function canSwap(g, h) { return freeSeats(h.table) + h.size - g.size >= 0 && freeSeats(g.table) + g.size - h.size >= 0; }
+function swapGuests(g, h) {
+  if (!canSwap(g, h)) {
+    const [big, small] = freeSeats(h.table) + h.size - g.size < 0 ? [g, h] : [h, g];
+    return toast(`Can't swap: ${big.name} (${big.size} people) doesn't fit in place of ${small.name} (${small.size}) — not enough free seats at ${tableLabel(tableById(small.table))}`);
+  }
+  const a = g.table, b = h.table;
+  act(() => { g.table = b; h.table = a; if (!b) g.pinned = false; if (!a) h.pinned = false; });
+  toast(`Swapped ${g.name} ⇄ ${h.name}`);
+}
+
+// ---------- clicks ----------
+$('#floor').addEventListener('click', e => {
+  const pin = e.target.closest('[data-pin]');
+  if (pin) { const g = guest(pin.dataset.pin); act(() => { g.pinned = !g.pinned; }); toast(g.pinned ? `📌 ${g.name} pinned to ${tableLabel(tableById(g.table))}` : `${g.name} unpinned`); return; }
+  const cap = e.target.closest('[data-cap]');
+  if (cap) {
+    const t = tableById(cap.dataset.cap);
+    const v = prompt(`Seats at ${tableLabel(t)}:`, t.cap);
+    const n = parseInt(v, 10);
+    if (n > 0) act(() => { t.cap = n; });
+    return;
+  }
+  const chip = e.target.closest('.chip');
+  if (chip) { const g = guest(chip.dataset.gid); const t = g.tags[0] || null; ui.highlight = ui.highlight === t ? null : t; render(); return; }
+});
+$('#floor').addEventListener('dblclick', e => {
+  const rn = e.target.closest('[data-rename]');
+  if (rn) {
+    const t = tableById(rn.dataset.rename);
+    const v = prompt('Table name (leave empty for the default number):', t.name);
+    if (v !== null) act(() => { t.name = v.trim(); });
+    return;
+  }
+  const chip = e.target.closest('.chip');
+  if (chip) openGuest(chip.dataset.gid);
+});
+$('#glist').addEventListener('click', e => {
+  const cb = e.target.closest('[data-sel]');
+  if (cb) { cb.checked ? ui.selected.add(cb.dataset.sel) : ui.selected.delete(cb.dataset.sel); renderList(); }
+});
+$('#glist').addEventListener('dblclick', e => { const r = e.target.closest('[data-gid]'); if (r && !e.target.closest('[data-sel]')) openGuest(r.dataset.gid); });
+function newTag() {
+  const v = prompt('New tag name (separate several with commas):');
+  const tags = parseTags(v);
+  if (tags.length) act(() => tags.forEach(tagMeta));
+  if (tags.length && ui.selected.size) toast(`Created — use “Add tag” to give it to the ${ui.selected.size} selected guests, or drag it onto guests`);
+  else if (tags.length) toast('Created — drag it onto guests, or select guests and use “Add tag”');
+}
+$('#tagbar').addEventListener('click', e => { if (e.target.closest('#bNewTag')) return newTag(); const t = e.target.closest('[data-tag]'); if (t) { ui.highlight = ui.highlight === t.dataset.tag ? null : t.dataset.tag; render(); } });
+$('#search').addEventListener('input', e => { ui.search = e.target.value; renderList(); });
+$('#filter').addEventListener('change', e => { ui.filter = e.target.value; renderList(); });
+
+$('#nTables').addEventListener('change', e => act(() => setTableCount(parseInt(e.target.value, 10) || 1)));
+$('#nCap').addEventListener('change', e => { const n = parseInt(e.target.value, 10); if (n > 0) act(() => { S.defaultCap = n; S.tables.forEach(t => t.cap = n); }); });
+$('#nCols').addEventListener('change', e => { const n = parseInt(e.target.value, 10); if (n > 0) act(() => { S.cols = n; }); });
+$('#bFit').onclick = () => act(() => setTableCount(Math.max(1, Math.ceil(totalPeople() / S.defaultCap))));
+
+function runSort(mode) {
+  if (!S.guests.length) return toast('Import some guests first');
+  $('#busy').style.display = 'flex';
+  setTimeout(() => {
+    try {
+      // the search is randomised: if a run breaks a rule, try again (up to 3 times) and keep the best
+      const start = JSON.stringify(S), before = past.length;
+      let best = null, bestBad = Infinity, msg = '';
+      for (let a = 0; a < 3; a++) {
+        if (a) S = JSON.parse(start);
+        autoSort(mode);
+        const an = analyze(), unseated = S.guests.filter(g => g.size > 0 && !g.table).length;
+        const bad = an.alone.size + 2 * an.split.size + 5 * unseated;
+        if (bad < bestBad) { bestBad = bad; best = JSON.stringify(S); msg = $('#toast').textContent; }
+        if (!bad) break;
+      }
+      past.length = before + 1; // one undo step back to before the sort
+      S = JSON.parse(best); commit(); toast(msg);
+    } finally { $('#busy').style.display = 'none'; }
+  }, 30);
+}
+$('#bSort').onclick = () => runSort('all');
+$('#bFill').onclick = () => runSort('fill');
+$('#bUnpin').onclick = () => act(() => S.guests.forEach(g => g.pinned = false));
+$('#bClear').onclick = () => { if (confirm('Remove everyone from their tables (including pinned guests)?')) act(() => S.guests.forEach(g => { g.table = null; g.pinned = false; })); };
+$('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,textarea,select')) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  if (e.key === 'Escape' && ui.highlight) { ui.highlight = null; render(); }
+});
+
+// bulk
+const selGuests = () => S.guests.filter(g => ui.selected.has(g.id));
+$('#bSelAll').onclick = () => { shownGuests(analyze()).forEach(g => ui.selected.add(g.id)); renderList(); };
+$('#bSelNone').onclick = () => { ui.selected.clear(); renderList(); };
+$('#bTagAdd').onclick = () => { const t = $('#bulkTag').value.trim(); if (!t) return; act(() => { tagMeta(t); selGuests().forEach(g => { if (!g.tags.includes(t)) g.tags.push(t); }); }); };
+$('#bTagRem').onclick = () => { const t = $('#bulkTag').value.trim(); if (!t) return; act(() => selGuests().forEach(g => g.tags = g.tags.filter(x => x !== t))); };
+$('#bSelUnseat').onclick = () => act(() => selGuests().forEach(g => { g.table = null; g.pinned = false; }));
+$('#bSelDel').onclick = () => { if (confirm(`Delete ${ui.selected.size} guest(s)?`)) act(() => { S.guests = S.guests.filter(g => !ui.selected.has(g.id)); ui.selected.clear(); }); };
+
+// ---------- guest dialog ----------
+let editing = null, gTags = [];
+function renderGTags() {
+  const box = $('#gTagBox'), input = $('#gTagIn');
+  box.querySelectorAll('.tag').forEach(x => x.remove());
+  for (const t of gTags) {
+    const el = document.createElement('span');
+    el.className = 'tag on'; el.style.setProperty('--c', tagMeta(t).color); el.dataset.tok = t;
+    el.innerHTML = `<i></i>${esc(t)}<span class="x" title="Remove">×</span>`;
+    box.insertBefore(el, input);
+  }
+  const others = [...tagCounts().keys()].filter(t => !gTags.includes(t)).sort((a, b) => a.localeCompare(b));
+  $('#gTagPick').innerHTML = others.map(t => `<span class="tag" data-pick="${esc(t)}" style="--c:${tagMeta(t).color}" title="Add this tag"><i></i>+ ${esc(t)}</span>`).join('');
+}
+function addGTags(text) {
+  for (const t of parseTags(text)) if (!gTags.includes(t)) gTags.push(t);
+  $('#gTagIn').value = '';
+  renderGTags();
+}
+function openGuest(id) {
+  editing = id ? guest(id) : null;
+  const g = editing || { name: '', size: 1, tags: [], note: '', table: null, pinned: false };
+  $('#gTitle').textContent = editing ? 'Edit guest' : 'Add guest';
+  $('#gName').value = g.name; $('#gSize').value = g.size; $('#gNote').value = g.note || '';
+  gTags = g.tags.slice(); $('#gTagIn').value = '';
+  $('#gTable').innerHTML = '<option value="">— not seated —</option>' + S.tables.map(t => `<option value="${t.id}" ${g.table === t.id ? 'selected' : ''}>${esc(tableLabel(t))} (${loadOf(t.id)}/${t.cap})</option>`).join('');
+  $('#gPin').checked = !!g.pinned;
+  $('#gDel').hidden = !editing;
+  renderGTags();
+  $('#dGuest').showModal();
+  (editing ? $('#gTagIn') : $('#gName')).focus();
+}
+$('#gTagPick').addEventListener('click', e => {
+  const p = e.target.closest('[data-pick]'); if (p) { addGTags(p.dataset.pick); $('#gTagIn').focus(); }
+});
+$('#gTagBox').addEventListener('click', e => {
+  const x = e.target.closest('.x');
+  if (x) { gTags = gTags.filter(t => t !== x.parentElement.dataset.tok); renderGTags(); }
+  $('#gTagIn').focus();
+});
+$('#gTagIn').addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ',' || e.key === ';') && e.target.value.trim()) { e.preventDefault(); addGTags(e.target.value); }
+  else if (e.key === 'Enter') e.preventDefault();
+  else if (e.key === 'Backspace' && !e.target.value && gTags.length) { gTags.pop(); renderGTags(); }
+});
+$('#gTagIn').addEventListener('change', e => { if (e.target.value.trim()) addGTags(e.target.value); }); // picked from suggestions
+$('#gCancel').onclick = () => $('#dGuest').close();
+$('#gOk').onclick = () => {
+  const name = $('#gName').value.trim(); if (!name) return toast('Name is required');
+  const size = Math.max(0, parseInt($('#gSize').value, 10) || 0);
+  if ($('#gTagIn').value.trim()) addGTags($('#gTagIn').value);
+  const tags = gTags.slice();
+  const table = $('#gTable').value || null;
+  act(() => {
+    tags.forEach(tagMeta);
+    const g = editing || (S.guests.push({ id: uid() }), S.guests[S.guests.length - 1]);
+    Object.assign(g, { name, size, tags, note: $('#gNote').value.trim(), table, pinned: !!table && $('#gPin').checked });
+  });
+  $('#dGuest').close();
+};
+$('#gDel').onclick = () => { if (editing && confirm(`Delete ${editing.name}?`)) { const id = editing.id; act(() => { S.guests = S.guests.filter(g => g.id !== id); ui.selected.delete(id); }); $('#dGuest').close(); } };
+$('#bAdd').onclick = () => openGuest(null);
+
+// ---------- tags dialog ----------
+function renderTagRows() {
+  const counts = tagCounts();
+  const tags = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a));
+  $('#tagRows').innerHTML = tags.length ? tags.map(t => {
+    const m = tagMeta(t);
+    return `<div class="tr" data-t="${esc(t)}">
+      <input type="color" value="${/^#/.test(m.color) ? m.color : '#888888'}" data-k="color">
+      <input type="text" value="${esc(t)}" data-k="name">
+      <select data-k="weight">${WEIGHTS.map(([v, l]) => `<option value="${v}" ${m.weight === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <span class="badge">${counts.get(t)} people</span>
+      <button class="ghost danger" data-k="del" title="Remove this tag from everyone">✕</button>
+    </div>`;
+  }).join('') : '<div class="empty">No tags yet.</div>';
+}
+$('#bTags').onclick = () => { renderTagRows(); $('#dTags').showModal(); };
+$('#tClose').onclick = () => $('#dTags').close();
+$('#tagRows').addEventListener('change', e => {
+  const row = e.target.closest('[data-t]'); if (!row) return;
+  const t = row.dataset.t, k = e.target.dataset.k;
+  if (k === 'color') act(() => { tagMeta(t).color = e.target.value; });
+  if (k === 'weight') act(() => { tagMeta(t).weight = parseFloat(e.target.value); });
+  if (k === 'name') {
+    const nn = e.target.value.trim(); if (!nn || nn === t) return;
+    act(() => {
+      if (!S.tagMeta[nn]) S.tagMeta[nn] = tagMeta(t);
+      delete S.tagMeta[t];
+      S.guests.forEach(g => { if (g.tags.includes(t)) g.tags = [...new Set(g.tags.map(x => x === t ? nn : x))]; });
+      if (ui.highlight === t) ui.highlight = nn;
+    });
+    renderTagRows();
+  }
+});
+$('#tagRows').addEventListener('click', e => {
+  if (e.target.dataset.k !== 'del') return;
+  const t = e.target.closest('[data-t]').dataset.t;
+  if (!confirm(`Remove tag “${t}” from everyone?`)) return;
+  act(() => { S.guests.forEach(g => g.tags = g.tags.filter(x => x !== t)); delete S.tagMeta[t]; if (ui.highlight === t) ui.highlight = null; });
+  renderTagRows();
+});
+
+// ---------- import ----------
+const imp = { sheets: null, rows: [] };
+const strip = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').trim();
+const HEAD = [
+  ['size', ['so khach', 'so luong', 'so nguoi', 'size', 'party', 'count', 'qty', 'quantity', 'sl', 'pax', 'guests', 'people']],
+  ['table', ['ban', 'table', 'ban so', 'table no']],
+  ['tag', ['nhom', 'group', 'tag', 'tags', 'quan he', 'relation', 'relationship', 'category', 'side', 'ben', 'circle', 'type', 'loai']],
+  ['note', ['ghi chu', 'note', 'notes', 'comment']],
+  ['name', ['ten', 'ten khach', 'ho ten', 'ho va ten', 'name', 'guest', 'full name', 'khach', 'khach moi']],
+];
+function headKind(cell) {
+  const h = strip(cell); if (!h) return null;
+  for (const [kind, kws] of HEAD) for (const k of kws) {
+    if (h === k || h.startsWith(k + ' ') || h.endsWith(' ' + k) || (k.length > 4 && h.includes(k))) return kind;
+  }
+  return null;
+}
+function detectHeader(rows) {
+  let best = 0, bestScore = 0;
+  for (let r = 0; r < Math.min(15, rows.length); r++) {
+    const kinds = new Set(rows[r].map(headKind).filter(Boolean));
+    const sc = kinds.size + (kinds.has('name') ? 1 : 0);
+    if (sc > bestScore) { bestScore = sc; best = r + 1; }
+  }
+  return bestScore >= 2 ? best : 0;
+}
+function colOptions(rows, header) {
+  const width = Math.max(0, ...rows.slice(0, 200).map(r => r.length));
+  const hdr = header ? rows[header - 1] || [] : [];
+  const opts = ['<option value="-1">—</option>'];
+  for (let c = 0; c < width; c++) {
+    const letter = c < 26 ? String.fromCharCode(65 + c) : 'C' + (c + 1);
+    opts.push(`<option value="${c}">${letter}${hdr[c] ? ': ' + esc(String(hdr[c]).slice(0, 30)) : ''}</option>`);
+  }
+  return opts.join('');
+}
+function setupMapping() {
+  const rows = imp.rows;
+  const header = detectHeader(rows);
+  $('#iHeader').value = header;
+  applyMapping(true);
+}
+function applyMapping(auto) {
+  const rows = imp.rows, header = parseInt($('#iHeader').value, 10) || 0;
+  const opts = colOptions(rows, header);
+  const ids = ['mName', 'mTag1', 'mTag2', 'mSize', 'mTable', 'mNote'];
+  const prev = ids.map(id => $('#' + id).value);
+  ids.forEach(id => $('#' + id).innerHTML = opts);
+  if (auto) {
+    const hdr = header ? rows[header - 1] : [];
+    const found = { name: -1, tag: [], size: -1, table: -1, note: -1 };
+    (hdr || []).forEach((cell, c) => {
+      const k = headKind(cell);
+      if (k === 'tag') found.tag.push(c);
+      else if (k && found[k] === -1) found[k] = c;
+    });
+    if (found.name === -1) found.name = header ? (hdr.findIndex((c, i) => c && !['size', 'table', 'tag', 'note'].includes(headKind(c)) && !/^(stt|#|no\.?)$/i.test(strip(c)))) : 0;
+    $('#mName').value = Math.max(0, found.name);
+    $('#mTag1').value = found.tag[0] ?? -1; $('#mTag2').value = found.tag[1] ?? -1;
+    $('#mSize').value = found.size; $('#mTable').value = found.table; $('#mNote').value = found.note;
+  } else ids.forEach((id, k) => { $('#' + id).value = prev[k] || -1; });
+  renderPreview();
+}
+function mappedGuests() {
+  const rows = imp.rows, header = parseInt($('#iHeader').value, 10) || 0;
+  const col = id => parseInt($('#' + id).value, 10);
+  const cN = col('mName'), c1 = col('mTag1'), c2 = col('mTag2'), cS = col('mSize'), cT = col('mTable'), cNote = col('mNote');
+  const out = []; let skipped = 0;
+  for (const r of rows.slice(header)) {
+    const name = String(r[cN] ?? '').trim();
+    if (!name) continue;
+    let size = 1;
+    if (cS >= 0) { const v = String(r[cS] ?? '').trim(); if (v !== '') { const n = parseFloat(v.replace(',', '.')); size = isNaN(n) ? 1 : Math.round(n); } }
+    if (size <= 0) { skipped++; continue; }
+    const tags = [...new Set([...(c1 >= 0 ? parseTags(r[c1]) : []), ...(c2 >= 0 ? parseTags(r[c2]) : [])])];
+    let table = null;
+    if (cT >= 0) { const m = String(r[cT] ?? '').match(/\d+/); if (m) table = parseInt(m[0], 10); }
+    out.push({ name, size, tags, table, note: cNote >= 0 ? String(r[cNote] ?? '').trim() : '' });
+  }
+  return { out, skipped };
+}
+function renderPreview() {
+  const { out, skipped } = mappedGuests();
+  const people = out.reduce((s, g) => s + g.size, 0);
+  $('#iPreview').innerHTML = `<table><tr><th>Name</th><th>Size</th><th>Tags</th><th>Table</th><th>Notes</th></tr>` +
+    out.slice(0, 50).map(g => `<tr><td>${esc(g.name)}</td><td>${g.size}</td><td>${esc(g.tags.join(', '))}</td><td>${g.table ?? ''}</td><td>${esc(g.note)}</td></tr>`).join('') +
+    `</table>`;
+  $('#iGo').disabled = !out.length;
+  $('#iGo').textContent = out.length ? `Import ${out.length} rows (${people} people)` + (skipped ? ` · ${skipped} skipped` : '') : 'Import';
+}
+function useRows(rows) {
+  imp.rows = rows.map(r => r.map(c => c == null ? '' : String(c)));
+  $('#iStep2').hidden = false;
+  setupMapping();
+}
+function useWorkbook(wb) {
+  imp.sheets = wb;
+  const names = wb.SheetNames;
+  const rowsOf = n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' });
+  // pick the sheet that looks most like a guest list
+  let best = names[0], bs = -1;
+  for (const n of names) {
+    const rows = rowsOf(n); const h = detectHeader(rows);
+    const kinds = h ? new Set(rows[h - 1].map(headKind)) : new Set();
+    const sc = (kinds.has('name') ? 3 : 0) + kinds.size + (/khach|guest/.test(strip(n)) ? 3 : 0);
+    if (sc > bs) { bs = sc; best = n; }
+  }
+  $('#iSheetRow').hidden = names.length < 2;
+  $('#iSheet').innerHTML = names.map(n => `<option ${n === best ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  useRows(rowsOf(best));
+}
+$('#iSheet').addEventListener('change', e => useRows(XLSX.utils.sheet_to_json(imp.sheets.Sheets[e.target.value], { header: 1, raw: false, defval: '' })));
+$('#iHeader').addEventListener('change', () => applyMapping(true));
+['mName', 'mTag1', 'mTag2', 'mSize', 'mTable', 'mNote'].forEach(id => $('#' + id).addEventListener('change', renderPreview));
+function splitText(text) {
+  const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim());
+  const sep = lines.some(l => l.includes('\t')) ? '\t' : (lines.some(l => l.includes(';')) && !lines.some(l => l.includes(',')) ? ';' : ',');
+  if (sep === ',') { // simple CSV with quotes
+    return lines.map(l => { const out = []; let cur = '', q = false;
+      for (let i = 0; i < l.length; i++) { const ch = l[i];
+        if (q) { if (ch === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+        else if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch; }
+      out.push(cur); return out.map(s => s.trim()); });
+  }
+  return lines.map(l => l.split(sep).map(s => s.trim()));
+}
+$('#iFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    if (/\.(csv|tsv|txt)$/i.test(f.name)) { $('#iSheetRow').hidden = true; useRows(splitText(await f.text())); }
+    else {
+      if (!window.XLSX) return toast('Excel support could not load (offline?). Save the sheet as CSV and import that.');
+      useWorkbook(XLSX.read(await f.arrayBuffer(), { type: 'array' }));
+    }
+  } catch (err) { toast('Could not read that file: ' + err.message); }
+});
+$('#iParse').onclick = () => { const t = $('#iPaste').value; if (!t.trim()) return toast('Paste some rows first'); $('#iSheetRow').hidden = true; useRows(splitText(t)); };
+$('#iDemo').onclick = () => { $('#iSheetRow').hidden = true; useRows(demoRows()); };
+$('#bImport').onclick = () => {
+  $('#iStep2').hidden = true; $('#iGo').disabled = true; $('#iGo').textContent = 'Import'; $('#iFile').value = ''; $('#iPaste').value = '';
+  $('#dImport').showModal();
+};
+$('#iCancel').onclick = () => $('#dImport').close();
+$('#iGo').onclick = () => {
+  const { out } = mappedGuests();
+  const replace = document.querySelector('input[name=iMode]:checked').value === 'replace';
+  const useTable = $('#iUseTable').checked;
+  act(() => {
+    if (replace) { S.guests = []; S.tagMeta = {}; ui.selected.clear(); ui.highlight = null; }
+    const maxT = useTable ? Math.max(0, ...out.map(g => g.table || 0)) : 0;
+    if (maxT > S.tables.length) setTableCount(maxT);
+    for (const g of out) {
+      g.tags.forEach(tagMeta);
+      const t = useTable && g.table ? S.tables[g.table - 1] : null;
+      S.guests.push({ id: uid(), name: g.name, size: g.size, tags: g.tags, note: g.note, table: t ? t.id : null, pinned: !!t && $('#iPinTable').checked });
+    }
+    const need = Math.ceil(totalPeople() / S.defaultCap);
+    if (replace && need > S.tables.length) setTableCount(need);
+  });
+  $('#dImport').close();
+  toast(`Imported ${out.length} rows · ${totalPeople()} people. Now tag guests or press ✨ Auto-sort.`);
+};
+function demoRows() {
+  const rows = [['Name', 'Group', 'Side', 'Party size']];
+  const groups = [['Bride family', 'Bride', 22], ['Groom family', 'Groom', 26], ['Bride college', 'Bride', 13], ['Bride work', 'Bride', 9], ['Groom work', 'Groom', 17], ['Groom high school', 'Groom', 8], ['Parents friends', 'Bride', 11], ['Neighbours', 'Groom', 5]];
+  const first = ['An', 'Bình', 'Chi', 'Dũng', 'Giang', 'Hà', 'Hải', 'Hoa', 'Hùng', 'Khoa', 'Lan', 'Linh', 'Long', 'Mai', 'Minh', 'Nam', 'Ngọc', 'Phúc', 'Quân', 'Sơn', 'Tâm', 'Thảo', 'Trang', 'Tuấn', 'Vy', 'Yến'];
+  let k = 0;
+  for (const [g, side, n] of groups) {
+    let left = n;
+    while (left > 0) {
+      const sz = left >= 2 && Math.random() < 0.3 ? 2 : 1;
+      const nm = first[k++ % first.length] + (sz === 2 ? ' + ' + first[(k * 7) % first.length] : '') + ' ' + (k);
+      rows.push([nm, g, side, String(sz)]); left -= sz;
+    }
+  }
+  rows.push(['Cô Tư', 'Old teacher', 'Bride', '1']);
+  return rows;
+}
+
+// ---------- export / save ----------
+function exportRows() {
+  const rows = [];
+  S.tables.forEach((t, i) => guestsAt(t.id).forEach(g => rows.push({ Table: tableLabel(t), 'Table #': i + 1, Name: g.name, 'Party size': g.size, Tags: g.tags.join(', '), Notes: g.note || '', Pinned: g.pinned ? 'yes' : '' })));
+  S.guests.filter(g => !g.table).forEach(g => rows.push({ Table: 'Not seated', 'Table #': '', Name: g.name, 'Party size': g.size, Tags: g.tags.join(', '), Notes: g.note || '', Pinned: '' }));
+  return rows;
+}
+function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+$('#bExport').onclick = () => {
+  const rows = exportRows();
+  if (window.XLSX) {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Seating');
+    const cards = S.tables.map(t => { const gs = guestsAt(t.id); return { Table: tableLabel(t), People: gs.reduce((s, g) => s + g.size, 0), Seats: t.cap, Guests: gs.map(g => g.name + (g.size > 1 ? ` (${g.size})` : '')).join('; ') }; });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(cards), 'By table');
+    XLSX.writeFile(wb, 'wedding-seating.xlsx');
+  } else {
+    const head = Object.keys(rows[0] || { Table: '', Name: '' });
+    const csv = [head, ...rows.map(r => head.map(h => r[h]))].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    download('wedding-seating.csv', new Blob(['﻿' + csv], { type: 'text/csv' }));
+  }
+};
+$('#bSave').onclick = () => download('wedding-seating-project.json', new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }));
+$('#bLoad').onclick = () => $('#loadFile').click();
+$('#loadFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const s = JSON.parse(await f.text());
+    if (!Array.isArray(s.guests) || !Array.isArray(s.tables)) throw new Error('not a seating project');
+    act(() => { S = Object.assign(defaultState(), s); });
+    toast('Project loaded');
+  } catch (err) { toast('Could not open: ' + err.message); }
+  e.target.value = '';
+});
+$('#bPrint').onclick = () => window.print();
+$('#bHelp').onclick = () => $('#dHelp').showModal();
+$('#hClose').onclick = () => $('#dHelp').close();
+
+render();
+if (!S.guests.length) setTimeout(() => $('#dHelp').showModal(), 300);
+</script>
+</body>
+</html>

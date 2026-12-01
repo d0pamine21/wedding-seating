@@ -1,0 +1,9 @@
+# Guest lists and exports contain personal data: never commit them
+*.xlsx
+*.xls
+*.csv
+*.tsv
+*.json
+
+.DS_Store
+.claude/
