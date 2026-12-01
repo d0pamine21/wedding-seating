@@ -1,6 +1,10 @@
 # Wedding Seating
 
-A single-file web app for sorting wedding guests into tables. Open `seating.html` in a browser — nothing to install.
+A single-file web app for sorting wedding guests into tables.
+
+**Use it online:** https://d0pamine21.github.io/wedding-seating/ — or download `seating.html` and open it in a browser. Nothing to install.
+
+Your guest list never leaves your computer: it is read and saved only in your own browser.
 
 ## Features
 
