@@ -284,7 +284,7 @@ dialog::backdrop{background:rgba(20,10,5,.35)}
     <li><b>Auto-sort</b> puts people who share tags at the same table and avoids leaving anyone without someone from their group. A group is split over <b>at most 2 tables, side by side</b> (a group too big for 2 tables uses the fewest tables possible, all touching). Tables with similar groups are placed near each other. Anything that breaks these rules is marked <span style="color:var(--bad)">⚠</span> — hover the tag to see why. Run it more than once to try alternatives.</li>
     <li><b>Seat unseated</b> keeps the current plan and only places the remaining guests.</li>
     <li>Click a table’s seat count to change that table’s size; double-click its name to rename it (renamed tables keep their position).</li>
-    <li>Everything is saved automatically in this browser. Use <b>Save project</b> for a backup file, and <b>Export Excel</b> for the final list. On a shared computer, click <b>Clear data</b> when you finish so the next person canâ€™t see your guest list.</li>
+    <li>Everything is saved automatically in this browser. Use <b>Save project</b> for a backup file, and <b>Export Excel</b> for the final list. On a shared computer, click <b>Clear data</b> when you finish so the next person can’t see your guest list.</li>
   </ul>
   <div class="actions"><button class="primary" id="hClose">Got it</button></div>
 </div></dialog>
@@ -317,13 +317,13 @@ function cleanState(s) {
   const int = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
   const str = (v, max) => String(v ?? '').slice(0, max);
   const color = c => /^#[0-9a-f]{3,8}$/i.test(c) || /^hsl\(\d{1,3} \d{1,3}% \d{1,3}%\)$/.test(c) ? c : '#888888';
-  const tables = s.tables.slice(0, 200).map(t => ({ id: id(t && t.id), name: str(t && t.name, 80), cap: int(t && t.cap, 1, 40, 10) }));
+  const tables = s.tables.slice(0, 200).map(t => ({ id: id(t && t.id), name: str(t && t.name, 80), cap: int(t && t.cap, 1, 999, 10) }));
   const tableIds = new Set(tables.map(t => t.id));
   const guests = s.guests.slice(0, 5000).map(g => {
     g = g || {};
     const table = g.table == null ? null : String(g.table);
     const ok = tableIds.has(table);
-    return { id: id(g.id), name: str(g.name, 200), size: int(g.size, 1, 50, 1),
+    return { id: id(g.id), name: str(g.name, 200), size: g.size == null ? 1 : int(g.size, 0, 999, 1), // 0 is allowed: a guest who needs no seat
       tags: Array.isArray(g.tags) ? [...new Set(g.tags.map(t => str(t, 60).trim()).filter(Boolean))] : [],
       note: str(g.note, 1000), table: ok ? table : null, pinned: ok && !!g.pinned };
   });
@@ -332,7 +332,7 @@ function cleanState(s) {
     const w = Number(m && m.weight);
     tagMeta[str(k, 60)] = { color: color(m && m.color), weight: WEIGHTS.some(([v]) => v === w) ? w : 1 };
   }
-  return { guests, tables, tagMeta, defaultCap: int(s.defaultCap, 1, 40, 10), cols: int(s.cols, 1, 20, 5) };
+  return { guests, tables, tagMeta, defaultCap: int(s.defaultCap, 1, 999, 10), cols: int(s.cols, 1, 200, 5) };
 }
 function load() {
   try { return cleanState(JSON.parse(localStorage.getItem(KEY))); } catch (e) {}
@@ -1042,7 +1042,7 @@ function runSort(mode) {
   setTimeout(() => {
     try {
       // the search is randomised: if a run breaks a rule, try again (up to 3 times) and keep the best
-      const start = JSON.stringify(S), before = past.length;
+      const start = JSON.stringify(S), history = past.slice();
       let best = null, bestBad = Infinity, msg = '';
       for (let a = 0; a < 3; a++) {
         if (a) S = JSON.parse(start);
@@ -1052,7 +1052,7 @@ function runSort(mode) {
         if (bad < bestBad) { bestBad = bad; best = JSON.stringify(S); msg = $('#toast').textContent; }
         if (!bad) break;
       }
-      past.length = before + 1; // one undo step back to before the sort
+      past = best === start ? history : [...history, start].slice(-80); // one undo step back to before the sort
       S = JSON.parse(best); commit(); toast(msg);
     } finally { $('#busy').style.display = 'none'; }
   }, 30);
